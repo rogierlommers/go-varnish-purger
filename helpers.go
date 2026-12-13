@@ -1,10 +1,10 @@
 package varnish
 
 import (
-	"fmt"
-	"io/ioutil"
+	"net"
 	"net/http"
-	"path"
+	"strconv"
+	"strings"
 )
 
 // setHeaders adds HTTP headers to a request.
@@ -14,19 +14,10 @@ func (i *Invalidator) setHeaders(req *http.Request) {
 	}
 }
 
-func (i *Invalidator) readError(r *http.Response) error {
-	data, err := ioutil.ReadAll(r.Body)
-	if err != nil {
-		return err
-	}
-
-	return fmt.Errorf(string(data))
-}
-
+// buildFullPath returns the URL to purge. targetPath is used as given (no
+// cleaning), because varnish matches the exact URL: "/dir/" and "/dir" are
+// different cache objects.
 func (i *Invalidator) buildFullPath(targetPath string) string {
-	hostPort := fmt.Sprintf("%s:%d", i.hostname, i.port)
-	pathToPurge := path.Join(hostPort, targetPath)
-	fullPath := fmt.Sprintf("%s://%s", i.protocol, pathToPurge)
-
-	return fullPath
+	hostPort := net.JoinHostPort(i.hostname, strconv.FormatInt(i.port, 10))
+	return i.protocol + "://" + hostPort + i.pathPrefix + "/" + strings.TrimPrefix(targetPath, "/")
 }
